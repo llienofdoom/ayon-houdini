@@ -8,6 +8,7 @@ class CreateArnoldRop(plugin.RenderLegacyProductTypeCreator):
     identifier = "io.openpype.creators.houdini.arnold_rop"
     label = "Arnold ROP"
     legacy_product_type = "arnold_rop"
+    product_base_type = "render"
     icon = "magic"
     description =  "Create Arnold ROP for rendering with Arnold"
 
@@ -43,13 +44,16 @@ class CreateArnoldRop(plugin.RenderLegacyProductTypeCreator):
             "ar_exr_half_precision": 1           # half precision
         }
 
-        if pre_create_data.get("render_target") == "farm_split":
+        if pre_create_data.get("render_target") in {
+            "farm_split",
+            "local_export_farm_render",
+        }:
             parms["ar_ass_export_enable"] = 1
 
         instance_node.setParms(parms)
 
         # Lock any parameters in this list
-        to_lock = ["productType", "id"]
+        to_lock = ["productType", "productBaseType", "id"]
         self.lock_parameters(instance_node, to_lock)
 
     def set_node_staging_dir(
@@ -71,7 +75,8 @@ class CreateArnoldRop(plugin.RenderLegacyProductTypeCreator):
             "local": "Local machine rendering",
             "local_no_render": "Use existing frames (local)",
             "farm": "Farm Rendering",
-            "farm_split": "Farm Rendering - Split export & render jobs",
+            "farm_split": "Farm Export & Farm Rendering",
+            "local_export_farm_render": "Local Export & Farm Rendering",
         }
 
         return [

@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Houdini specific AYON/Pyblish plugin definitions."""
 import os
+import re
 from typing import Dict, Optional
 
 import hou
@@ -102,8 +103,17 @@ class HoudiniCreatorBase(object):
 
             nodes = []
             for id_type in [AYON_INSTANCE_ID, AVALON_INSTANCE_ID]:
-                nodes.extend(lsattr("id", id_type))
+                nodes.extend(
+                    lsattr("id", id_type, recurse_in_locked_nodes=False)
+                )
             for node in nodes:
+
+                # Exclude nodes that are not editable because they are
+                # inside a locked HDA, because those currently would fail
+                # to apply instance attributes, etc. - Fix #332
+                # TODO: Implement #333: Support creator instances in HDAs
+                if not node.isEditableInsideLockedHDA():
+                    continue
 
                 creator_identifier_parm = node.parm("creator_identifier")
                 if creator_identifier_parm:
@@ -242,8 +252,10 @@ class HoudiniCreator(Creator, HoudiniCreatorBase):
 
         """
         for name in parameters:
+            parm = node.parm(name)
+            if not parm:
+                continue
             try:
-                parm = node.parm(name)
                 parm.lock(True)
             except AttributeError:
                 self.log.debug("missing lock pattern {}".format(name))
@@ -460,6 +472,7 @@ class RenderLegacyProductTypeCreator(HoudiniCreator):
     # Overriding `product_type` avoids linters complaining that the attribute
     # is actually a property that can't be assigned to in `apply_settings`
     # because it inherits as property from `Creator`.
+    product_base_type = "render"
     product_type = "render"
     legacy_product_type = "render"
     use_legacy_product_type = False
@@ -533,6 +546,52 @@ class HoudiniLoader(load.LoaderPlugin):
 
         return path
 
+    @staticmethod
+    def replace_with_frame_token(filepath):
+        """Replace with frame token
+
+        Replace the frame number within a filepath with
+        $F token followed by the correct frame padding.
+
+        Args:
+            filepath (str): file path to convert.
+        """
+
+        folder, filename = os.path.split(filepath)
+
+        # Assume the frame number is always the last digit
+        pattern = re.compile(r"""
+            (.*)                # Everything before the last dot (greedy)
+            \.                  # The literal dot before the frame number
+            (\d+)                # the frame number
+            (\.[^.]+(?:\..+)*)$  # extension (one or more dot segments)
+        """, re.VERBOSE)
+        match = pattern.match(filename)
+        head, frame, tail = match.groups()
+        padding = len(frame)
+
+        filename = f"{head}.$F{padding}{tail}"
+        return os.path.join(folder, filename)
+
+    def format_path(self, context):
+        """Format file path correctly for single file or file sequence.
+
+        Args:
+            context (dict): representation context to be loaded.
+
+        Returns:
+             str: Formatted path to be used by the input node.
+
+        """
+        path = self.filepath_from_context(context)
+        # The path is either a single file or sequence in a folder.
+        is_sequence = bool(context["representation"]["context"].get("frame"))
+        if is_sequence:
+            path = self.replace_with_frame_token(path)
+
+        path = os.path.normpath(path)
+        path = path.replace("\\", "/")
+        return path
 
 class HoudiniInstancePlugin(pyblish.api.InstancePlugin):
     """Base class for Houdini instance publish plugins."""

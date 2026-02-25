@@ -33,7 +33,16 @@ class CreateArnoldAssModel(BaseSettingsModel):
         default_factory=list,
     )
     ext: str = SettingsField(title="Extension")
-
+    show_in_viewport_menu: bool = SettingsField(
+        title="Show in Viewport Menu",
+        default=False,
+        description=(
+            "When disabled the Arnold ROP will not be listed in the render"
+            " view as a renderable candidate. Since this product is used for "
+            " `.ass` exports most of the time it's often not needed as a"
+            " renderable option."
+        )
+    )
 
 class CreateStaticMeshModel(BaseSettingsModel):
     enabled: bool = SettingsField(title="Enabled")
@@ -174,6 +183,16 @@ class CreatePluginsModel(BaseSettingsModel):
     CreateBGEO: CreatorModel = SettingsField(
         default_factory=CreatorModel,
         title="Create PointCache (Bgeo)")
+    CreatePRTPointCloud: CreatorModel = SettingsField(
+        default_factory=CreatorModel,
+        title="Create PointCloud (PRT)",
+        description=(
+            "Create point cloud instances for publishing with the PRT "
+            "representation. It requires the PRT_ROPDriver to be installed, "
+            "which can be found at: "
+            "https://github.com/flipswitchingmonkey/houdini_PRTROP"
+        )
+    )
     CreateRedshiftProxy: CreatorModel = SettingsField(
         default_factory=CreatorModel,
         title="Create Redshift Proxy")
@@ -258,6 +277,10 @@ DEFAULT_HOUDINI_CREATE_SETTINGS = {
     },
     "CreateBGEO": {
         "enabled": True,
+        "default_variants": ["Main"]
+    },
+    "CreatePRTPointCloud": {
+        "enabled": False,
         "default_variants": ["Main"]
     },
     "CreateRedshiftProxy": {

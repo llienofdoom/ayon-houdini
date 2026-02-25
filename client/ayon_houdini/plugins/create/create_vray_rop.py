@@ -14,6 +14,7 @@ class CreateVrayROP(plugin.RenderLegacyProductTypeCreator):
     label = "VRay ROP"
     description = "Create V-Ray ROP for rendering with V-Ray"
     legacy_product_type = "vray_rop"
+    product_base_type = "render"
     icon = "magic"
     ext = "exr"
 
@@ -58,7 +59,10 @@ class CreateVrayROP(plugin.RenderLegacyProductTypeCreator):
             "use_render_channels": 0,
         }
 
-        if pre_create_data.get("render_target") == "farm_split":
+        if pre_create_data.get("render_target") in {
+            "farm_split",
+            "local_export_farm_render",
+        }:
             # Setting render_export_mode to "2" because that's for
             # "Export only" ("1" is for "Export & Render")
             parms["render_export_mode"] = "2"
@@ -95,7 +99,7 @@ class CreateVrayROP(plugin.RenderLegacyProductTypeCreator):
         instance_node.setParms(parms)
 
         # lock parameters from AYON
-        to_lock = ["productType", "id"]
+        to_lock = ["productType", "productBaseType", "id"]
         self.lock_parameters(instance_node, to_lock)
 
     def set_node_staging_dir(
@@ -139,7 +143,8 @@ class CreateVrayROP(plugin.RenderLegacyProductTypeCreator):
             "local": "Local machine rendering",
             "local_no_render": "Use existing frames (local)",
             "farm": "Farm Rendering",
-            "farm_split": "Farm Rendering - Split export & render jobs",
+            "farm_split": "Farm Export & Farm Rendering",
+            "local_export_farm_render": "Local Export & Farm Rendering",
         }
 
         return [

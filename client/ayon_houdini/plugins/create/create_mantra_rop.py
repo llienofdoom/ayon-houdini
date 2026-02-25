@@ -9,6 +9,7 @@ class CreateMantraROP(plugin.RenderLegacyProductTypeCreator):
     identifier = "io.openpype.creators.houdini.mantra_rop"
     label = "Mantra ROP"
     legacy_product_type = "mantra_rop"
+    product_base_type = "render"
     icon = "magic"
     description = "Create Mantra ROP for rendering with Mantra"
 
@@ -38,7 +39,10 @@ class CreateMantraROP(plugin.RenderLegacyProductTypeCreator):
             "trange": 1,
         }
 
-        if pre_create_data.get("render_target") == "farm_split":
+        if pre_create_data.get("render_target") in {
+            "farm_split",
+            "local_export_farm_render",
+        }:
             parms["soho_outputmode"] = 1
 
         if self.selected_nodes:
@@ -60,7 +64,7 @@ class CreateMantraROP(plugin.RenderLegacyProductTypeCreator):
         instance_node.setParms(parms)
 
         # Lock some AYON attributes
-        to_lock = ["productType", "id"]
+        to_lock = ["productType", "productBaseType", "id"]
         self.lock_parameters(instance_node, to_lock)
 
     def set_node_staging_dir(
@@ -82,7 +86,8 @@ class CreateMantraROP(plugin.RenderLegacyProductTypeCreator):
             "local": "Local machine rendering",
             "local_no_render": "Use existing frames (local)",
             "farm": "Farm Rendering",
-            "farm_split": "Farm Rendering - Split export & render jobs",
+            "farm_split": "Farm Export & Farm Rendering",
+            "local_export_farm_render": "Local Export & Farm Rendering",
         }
 
         return [

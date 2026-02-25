@@ -10,6 +10,7 @@ class CreateArnoldAss(plugin.HoudiniCreator):
     identifier = "io.openpype.creators.houdini.ass"
     label = "Arnold ASS"
     product_type = "ass"
+    product_base_type = "ass"
     icon = "magic"
     description = __doc__
 
@@ -17,6 +18,9 @@ class CreateArnoldAss(plugin.HoudiniCreator):
     # however calling HoudiniCreator.create()
     # will override it by the value in the project settings
     ext = ".ass"
+
+    # If true the rop will be shown in the RenderView rop dropdown
+    show_in_viewport_menu = False
 
     # Default render target
     render_target = "local"
@@ -49,13 +53,19 @@ class CreateArnoldAss(plugin.HoudiniCreator):
             # Render frame range
             "trange": 1,
             # Arnold ROP settings
-            "ar_ass_export_enable": 1
+            "ar_ass_export_enable": 1,
+            "soho_viewport_menu": self.show_in_viewport_menu,
         }
 
         instance_node.setParms(parms)
 
         # Lock any parameters in this list
-        to_lock = ["ar_ass_export_enable", "productType", "id"]
+        to_lock = [
+            "ar_ass_export_enable",
+            "productBaseType",
+            "productType",
+            "id"
+        ]
         self.lock_parameters(instance_node, to_lock)
 
     def set_node_staging_dir(

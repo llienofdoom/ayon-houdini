@@ -109,6 +109,8 @@ def get_output_parameter(node):
         return node.parm("outputimage")
     elif node_type == "vray_renderer":
         return node.parm("SettingsOutput_img_file_path")
+    elif node_type == "PRT_ROPDriver":
+        return node.parm("file")
 
     raise TypeError("Node type '%s' not supported" % node_type)
 
@@ -295,7 +297,7 @@ def render_rop(ropnode, frame_range=None):
         raise RuntimeError("Render failed: {0}".format(exc))
 
 
-def imprint(node, data, update=False, folder="Extra"):
+def imprint(node, data, update=False, folder="Extra", prefix=""):
     """Store attributes with value on a node
 
     Depending on the type of attribute it creates the correct parameter
@@ -317,6 +319,9 @@ def imprint(node, data, update=False, folder="Extra"):
             add new.
         folder (str, optional): The folder name to add new parms into.
             Defaults to "Extra" due to legacy reasons.
+        prefix (str, optional): A prefix to add to the data to ensure
+            uniqueness. This prefix is added to the attribute name, but
+            not to the attribute labels.
 
     Returns:
         None
@@ -332,11 +337,12 @@ def imprint(node, data, update=False, folder="Extra"):
     update_parm_templates = []
     new_parm_templates = []
 
-    for key, value in data.items():
+    for label, value in data.items():
         if value is None:
             continue
 
-        parm_template = get_template_from_value(key, value)
+        key = prefix + label
+        parm_template = get_template_from_value(key, value, label=label)
 
         if key in current_parms:
             if node.evalParm(key) == value:
@@ -386,7 +392,7 @@ def imprint(node, data, update=False, folder="Extra"):
     node.setParmTemplateGroup(parm_group)
 
 
-def lsattr(attr, value=None, root="/"):
+def lsattr(attr, value=None, root="/", recurse_in_locked_nodes=True):
     """Return nodes that have `attr`
      When `value` is not None it will only return nodes matching that value
      for the given attribute.
@@ -395,6 +401,9 @@ def lsattr(attr, value=None, root="/"):
          value (object, Optional): The value to compare the attribute too.
             When the default None is provided the value check is skipped.
         root (str): The root path in Houdini to search in.
+        recurse_in_locked_nodes (bool): If True, the function will recurse
+            inside locked child nodes and include children of the locked
+            child nodes in the returned tuple.
     Returns:
         list: Matching nodes that have attribute with value.
     """
@@ -402,7 +411,9 @@ def lsattr(attr, value=None, root="/"):
         # Use allSubChildren() as allNodes() errors on nodes without
         # permission to enter without a means to continue of querying
         # the rest
-        nodes = hou.node(root).allSubChildren()
+        nodes = hou.node(root).allSubChildren(
+            recurse_in_locked_nodes=recurse_in_locked_nodes
+        )
         return [n for n in nodes if n.parm(attr)]
     return lsattrs({attr: value})
 
@@ -550,29 +561,32 @@ def get_main_window():
     return self._parent
 
 
-def get_template_from_value(key, value):
+def get_template_from_value(key, value, label=None):
+    if label is None:
+        label = key
+
     if isinstance(value, float):
         parm = hou.FloatParmTemplate(name=key,
-                                     label=key,
+                                     label=label,
                                      num_components=1,
                                      default_value=(value,))
     elif isinstance(value, bool):
         parm = hou.ToggleParmTemplate(name=key,
-                                      label=key,
+                                      label=label,
                                       default_value=value)
     elif isinstance(value, int):
         parm = hou.IntParmTemplate(name=key,
-                                   label=key,
+                                   label=label,
                                    num_components=1,
                                    default_value=(value,))
     elif isinstance(value, str):
         parm = hou.StringParmTemplate(name=key,
-                                      label=key,
+                                      label=label,
                                       num_components=1,
                                       default_value=(value,))
     elif isinstance(value, (dict, list, tuple)):
         parm = hou.StringParmTemplate(name=key,
-                                      label=key,
+                                      label=label,
                                       num_components=1,
                                       default_value=(
                                           JSON_PREFIX + json.dumps(value),))
@@ -1737,3 +1751,22 @@ def expand_houdini_string(text: str, pattern=r"\$[a-zA-Z0-9_]+") -> str:
         return hou.text.expandString(matched_string)
 
     return re.sub(pattern, expand_match, text)
+
+
+def disconnect_connection(connection: hou.NodeConnection):
+    """Disconnect a connection."""
+    connection.outputNode().setInput(
+        connection.inputIndex(),
+        None
+    )
+
+
+def disconnect_node(node: hou.Node, inputs: bool=True, outputs: bool=True):
+    """Disconnect all input and output connections on given node."""
+    # Remove in reverse so indices do not shift along the way
+    if inputs:
+        for conn in reversed(node.inputConnections()):
+            disconnect_connection(conn)
+    if outputs:
+        for conn in reversed(node.outputConnections()):
+            disconnect_connection(conn)
