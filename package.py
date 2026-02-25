@@ -1,13 +1,13 @@
 name = "houdini"
 title = "Houdini"
-version = "0.9.5+dev"
+version = "0.9.5-ls.0.0.1"
 app_host_name = "houdini"
 client_dir = "ayon_houdini"
 project_can_override_addon_version = True
 
 ayon_server_version = ">=1.1.2"
 ayon_required_addons = {
-    "core": ">1.6.10",
+    "core": ">=1.6.11",
 }
 ayon_compatible_addons = {
     "deadline": ">=0.5.20",
